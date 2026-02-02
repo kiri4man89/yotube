@@ -1,169 +1,176 @@
-import { Cpu, Film, Save, Zap } from "lucide-react";
-import React, { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
+/**
+ * EditorSettings - Video export and editor preferences
+ */
 
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
-import { isSuccessResponse } from "@/types/api";
-import type { AppConfig, EditorConfig } from "@/types/config";
+import type { AppConfig, EditorConfig } from '@/types/system'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { useCallback, useEffect, useState } from 'react'
+
+import { Badge } from '@/components/ui/badge'
+import { Label } from '@/components/ui/label'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Switch } from '@/components/ui/switch'
+import { isSuccessResponse } from '@/types/api'
+import { useTranslation } from 'react-i18next'
+
+const defaultEditorConfig: EditorConfig = {
+  defaultCodec: 'copy',
+  defaultQuality: 'high',
+  preferFastTrim: true,
+  defaultAudioFormat: 'mp3',
+}
 
 export default function EditorSettings() {
-  const { t } = useTranslation();
-  const [config, setConfig] = useState<EditorConfig | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const { t } = useTranslation()
+  const [config, setConfig] = useState<EditorConfig>(defaultEditorConfig)
+  const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
     async function fetchConfig() {
       try {
-        const response = await window.configManager.get();
+        const response = await window.electronAPI.config.get()
         if (isSuccessResponse(response)) {
-          setConfig((response.data as AppConfig).editor);
+          const appConfig = response.data as AppConfig
+          setConfig(appConfig.editor || defaultEditorConfig)
         }
       } catch (error) {
-        console.error('Failed to fetch config:', error);
+        console.error('Failed to fetch config:', error)
       } finally {
-        setIsLoading(false);
+        setIsLoading(false)
       }
     }
-    fetchConfig();
-  }, []);
+    fetchConfig()
+  }, [])
 
-  const handleUpdate = (updates: Partial<EditorConfig>) => {
-    if (!config) return;
-    const newConfig = { ...config, ...updates };
-    setConfig(newConfig);
-    window.configManager.updateEditor(updates);
-  };
+  const handleUpdate = useCallback(
+    (updates: Partial<EditorConfig>) => {
+      const newConfig = { ...config, ...updates }
+      setConfig(newConfig)
 
-  if (!config) {
-    return (
-      <Card className="border border-border/50 shadow-lg bg-card/50 backdrop-blur-sm">
-        <CardHeader className="pb-6">
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
-              <Film className="h-5 w-5 text-primary" />
-            </div>
-            <div>
-              <CardTitle className="text-2xl font-bold text-foreground flex items-center gap-3">
-                {t("settingsEditorTitle")}
-                <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20">{t("settingsComingSoon")}</Badge>
-              </CardTitle>
-              <CardDescription className="text-base text-muted-foreground mt-1">
-                {t("settingsEditorDescription")}
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <p className="text-muted-foreground">Failed to load editor settings.</p>
-        </CardContent>
-      </Card>
-    );
-  }
+      try {
+        window.electronAPI.config.update({ editor: newConfig } as any)
+      } catch (error) {
+        console.error('Failed to update config:', error)
+      }
+    },
+    [config],
+  )
 
   return (
-    <Card className="border border-border/50 shadow-lg bg-card/50 backdrop-blur-sm">
-      <CardHeader className="pb-6">
-        <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
-            <Film className="h-5 w-5 text-primary" />
-          </div>
-          <div>
-            <CardTitle className="text-2xl font-bold text-foreground flex items-center gap-3">
-              {t("settingsEditorTitle")}
-              <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20">{t("settingsComingSoon")}</Badge>
-            </CardTitle>
-            <CardDescription className="text-base text-muted-foreground mt-1">
-              {t("settingsEditorDescription")}
-            </CardDescription>
-          </div>
-        </div>
+    <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
+      <CardHeader>
+        <CardTitle className="text-xl font-semibold">{t('settingsEditorTitle')}</CardTitle>
+        <CardDescription>{t('settingsEditorDescription')}</CardDescription>
       </CardHeader>
-      <CardContent>
-        <div className="space-y-6">
-          <div className="flex items-center justify-between p-4 rounded-lg bg-muted/30 border border-border/50 hover:bg-muted/50 transition-colors">
-            <div className="flex items-center gap-4">
-              <div className="h-8 w-8 rounded-lg bg-muted flex items-center justify-center">
-                <Cpu className="h-4 w-4 text-muted-foreground" />
-              </div>
-              <div>
-                <p className="font-semibold text-foreground">{t("settingsHardwareAcceleration")}</p>
-                <p className="text-sm text-muted-foreground mt-1">{t("settingsHardwareAccelerationDesc")}</p>
-              </div>
+      <CardContent className="space-y-6">
+        {/* Codec & Quality */}
+        <div className="space-y-4">
+          <h3 className="text-foreground font-medium">{t('settingsExportDefaults')}</h3>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label className="text-sm">{t('settingsDefaultCodec')}</Label>
+              {isLoading ? (
+                <Skeleton className="h-10 w-full" />
+              ) : (
+                <Select
+                  value={config.defaultCodec}
+                  onValueChange={value => handleUpdate({ defaultCodec: value as EditorConfig['defaultCodec'] })}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="copy">
+                      <div className="flex items-center gap-2">
+                        <span>{t('codecCopy')}</span>
+                        <Badge variant="secondary" className="text-[10px]">
+                          {t('codecFast')}
+                        </Badge>
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="h264">H.264 (MP4)</SelectItem>
+                    <SelectItem value="h265">
+                      <div className="flex items-center gap-2">
+                        <span>H.265 (HEVC)</span>
+                        <Badge variant="outline" className="text-[10px]">
+                          {t('codecSmaller')}
+                        </Badge>
+                      </div>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+              <p className="text-muted-foreground text-xs">{t('settingsCodecDesc')}</p>
             </div>
-            {isLoading ? (
-              <Skeleton className="h-6 w-11" />
-            ) : (
-              <Switch
-                checked={config.hardwareAcceleration}
-                onCheckedChange={(checked) =>
-                  handleUpdate({ hardwareAcceleration: checked })
-                }
-              />
-            )}
-          </div>
-          
-          <div className="flex items-center justify-between p-4 rounded-lg bg-muted/30 border border-border/50 hover:bg-muted/50 transition-colors">
-            <div className="flex items-center gap-4">
-              <div className="h-8 w-8 rounded-lg bg-muted flex items-center justify-center">
-                <Save className="h-4 w-4 text-muted-foreground" />
-              </div>
-              <div>
-                <p className="font-semibold text-foreground">{t("settingsAutoSaveProjects")}</p>
-                <p className="text-sm text-muted-foreground mt-1">{t("settingsAutoSaveProjectsDesc")}</p>
-              </div>
-            </div>
-            {isLoading ? (
-              <Skeleton className="h-6 w-11" />
-            ) : (
-              <Switch
-                checked={config.autoSaveProjects}
-                onCheckedChange={(checked) =>
-                  handleUpdate({ autoSaveProjects: checked })
-                }
-              />
-            )}
-          </div>
 
-          <div className="flex items-center justify-between p-4 rounded-lg bg-muted/30 border border-border/50 hover:bg-muted/50 transition-colors">
-            <div className="flex items-center gap-4">
-              <div className="h-8 w-8 rounded-lg bg-muted flex items-center justify-center">
-                <Zap className="h-4 w-4 text-muted-foreground" />
-              </div>
-              <div>
-                <p className="font-semibold text-foreground">{t("settingsRealtimePreview")}</p>
-                <p className="text-sm text-muted-foreground mt-1">{t("settingsRealtimePreviewDesc")}</p>
-              </div>
+            <div className="space-y-2">
+              <Label className="text-sm">{t('settingsDefaultQuality')}</Label>
+              {isLoading ? (
+                <Skeleton className="h-10 w-full" />
+              ) : (
+                <Select
+                  value={config.defaultQuality}
+                  onValueChange={value => handleUpdate({ defaultQuality: value as EditorConfig['defaultQuality'] })}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="low">{t('qualityLow')} (CRF 28)</SelectItem>
+                    <SelectItem value="medium">{t('qualityMedium')} (CRF 23)</SelectItem>
+                    <SelectItem value="high">{t('qualityHigh')} (CRF 18)</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+              <p className="text-muted-foreground text-xs">{t('settingsQualityDesc')}</p>
             </div>
+          </div>
+        </div>
+
+        {/* Audio Export */}
+        <div className="space-y-4">
+          <h3 className="text-foreground font-medium">{t('settingsAudioExtraction')}</h3>
+          <div className="space-y-2">
+            <Label className="text-sm">{t('settingsDefaultAudioFormat')}</Label>
             {isLoading ? (
-              <Skeleton className="h-6 w-11" />
+              <Skeleton className="h-10 w-full" />
             ) : (
-              <Switch
-                checked={config.realtimePreview}
-                onCheckedChange={(checked) =>
-                  handleUpdate({ realtimePreview: checked })
+              <Select
+                value={config.defaultAudioFormat}
+                onValueChange={value =>
+                  handleUpdate({ defaultAudioFormat: value as EditorConfig['defaultAudioFormat'] })
                 }
-              />
+              >
+                <SelectTrigger className="w-full sm:w-48">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="mp3">MP3 (Universal)</SelectItem>
+                  <SelectItem value="m4a">M4A (AAC)</SelectItem>
+                  <SelectItem value="opus">Opus (Best quality)</SelectItem>
+                  <SelectItem value="wav">WAV (Lossless)</SelectItem>
+                </SelectContent>
+              </Select>
             )}
           </div>
         </div>
-        
-        <div className="mt-8 p-5 rounded-xl bg-gradient-to-r from-primary/5 to-primary/10 border border-primary/20">
-          <div className="flex items-start gap-4">
-            <div className="h-8 w-8 rounded-lg bg-primary/20 flex items-center justify-center flex-shrink-0">
-              <Film className="h-4 w-4 text-primary" />
+
+        {/* Trim Behavior */}
+        <div className="space-y-4">
+          <h3 className="text-foreground font-medium">{t('settingsTrimBehavior')}</h3>
+          <div className="flex items-center justify-between py-2">
+            <div>
+              <p className="text-foreground text-sm font-medium">{t('settingsPreferFastTrim')}</p>
+              <p className="text-muted-foreground text-xs">{t('settingsPreferFastTrimDesc')}</p>
             </div>
-            <div className="text-sm">
-              <p className="font-semibold text-foreground mb-2">{t("settingsTimelineEditorTitle")}</p>
-              <p className="text-muted-foreground leading-relaxed">
-                {t("settingsTimelineEditorDesc")}
-              </p>
-            </div>
+            <Switch
+              checked={config.preferFastTrim}
+              onCheckedChange={checked => handleUpdate({ preferFastTrim: checked })}
+            />
           </div>
         </div>
       </CardContent>
     </Card>
-  );
-} 
+  )
+}

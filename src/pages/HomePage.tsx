@@ -1,10 +1,14 @@
-import { HeroSection } from "@/components/home/hero-section";
-import React from "react";
+/**
+ * Home Page
+ * Landing page with hero section for entering YouTube URLs.
+ */
+
+import { HeroSection } from '@/components/home/hero-section'
 
 export default function HomePage() {
   return (
-    <div className="w-full h-full justify-center items-center m-auto space-y-12">
+    <div className="h-full w-full">
       <HeroSection />
     </div>
-  );
+  )
 }

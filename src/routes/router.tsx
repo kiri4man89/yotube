@@ -1,13 +1,18 @@
-import { createMemoryHistory, createRouter } from "@tanstack/react-router";
-import { rootTree } from "./routes";
+/**
+ * Router Instance
+ * Creates the TanStack Router with memory history for Electron.
+ */
 
-declare module "@tanstack/react-router" {
+import { createMemoryHistory, createRouter } from '@tanstack/react-router'
+import { rootTree } from './routes'
+
+declare module '@tanstack/react-router' {
   interface Register {
-    router: typeof router;
+    router: typeof router
   }
 }
 
 const history = createMemoryHistory({
-  initialEntries: ["/"],
-});
-export const router = createRouter({ routeTree: rootTree, history: history });
+  initialEntries: ['/'],
+})
+export const router = createRouter({ routeTree: rootTree, history: history })
